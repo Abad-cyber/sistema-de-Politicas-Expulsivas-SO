@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Planificación CPU Expulsivas</title>
+<link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body>
+
+<header class="app-header">
+  <span class="header-chip">CPU</span>
+  <h1>Políticas de Planificación de CPU Expulsivas</h1>
+  <div class="header-algo-badge">
+    <span>Algoritmo:</span>
+    <span class="algo-pill" id="headerAlgoPill">—</span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- SECCIÓN 1: CONFIGURACIÓN -->
+  <div class="card">
+    <div class="card-header">
+      <div class="dot"></div>
+      <h2>Configuración</h2>
+    </div>
+    <div class="card-body">
+      <div class="config-grid">
+
+        <div>
+          <span class="field-label">📂 Archivo de procesos</span>
+          <div class="drop-zone" id="dropZone">
+            <input type="file" id="fileInput" accept=".txt,.csv"/>
+            <div class="dz-icon">📄</div>
+            <div class="dz-text">
+              Arrastra tu archivo aquí o <strong>haz clic</strong> para seleccionar<br/>
+              <small>Formatos aceptados: .csv · .txt</small>
+            </div>
+            <div class="dz-filename" id="fileName">Sin archivo seleccionado</div>
+          </div>
+          <div class="fmt-hint">
+            <div class="fmt-hint-title">Formato del archivo</div>
+            <code>proceso,llegada,cpu<br/>A,0,5<br/>B,1,2<br/>C,2,6<br/># separadores: coma, punto y coma o tabulación</code>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">⚙️ Algoritmo de planificación</span>
+          <div class="algo-list">
+            <label class="algo-card selected" id="cardSRT">
+              <input type="radio" name="algo" value="srt" checked/>
+              <div class="radio-ring"></div>
+              <div class="algo-info">
+                <div class="algo-name">SRT</div>
+                <div class="algo-sub">Shortest Remaining Time — expulsa al proceso con menor tiempo restante de CPU</div>
+              </div>
+              <span class="algo-tag">Expulsivo</span>
+            </label>
+            <label class="algo-card" id="cardRR">
+              <input type="radio" name="algo" value="rr"/>
+              <div class="radio-ring"></div>
+              <div class="algo-info">
+                <div class="algo-name">RR — Round Robin</div>
+                <div class="algo-sub">Turno fijo por proceso según el quantum definido; equidad entre procesos</div>
+              </div>
+              <span class="algo-tag">Expulsivo</span>
+            </label>
+          </div>
+          <div class="quantum-box hidden" id="quantumBox">
+            <span class="quantum-label">⏱ Quantum (nro de cuantos)</span>
+            <div class="quantum-stepper">
+              <button id="btnQMinus" type="button">−</button>
+              <input type="number" id="quantumVal" value="2" min="1" max="999"/>
+              <button id="btnQPlus"  type="button">+</button>
+            </div>
+          </div>
+          <button class="btn-run" id="btnRun" disabled>
+            ▶&nbsp; Ejecutar simulación
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- SECCIÓN 2: RESULTADOS -->
+  <div class="card hidden" id="secResultados">
+    <div class="card-header">
+      <div class="dot"></div>
+      <h2>Resultados</h2>
+    </div>
+    <div class="card-body">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">% CPU<br/>Utilizada</div>
+          <div class="stat-val" id="statCPU"><div class="stat-val-empty"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Nro de<br/>Procesos</div>
+          <div class="stat-val" id="statProc"><div class="stat-val-empty"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Promedio de<br/>T. Espera</div>
+          <div class="stat-val" id="statEspera"><div class="stat-val-empty"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Promedio de<br/>T. Retorno</div>
+          <div class="stat-val" id="statRetorno"><div class="stat-val-empty"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECCIÓN 3: TABLA -->
+  <div class="card hidden" id="secTabla">
+    <div class="card-header">
+      <div class="dot"></div>
+      <h2>Tabla de Procesos</h2>
+      <div class="card-header-right">
+        <span id="tablaCount" style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--text-muted)"></span>
+      </div>
+    </div>
+    <div class="card-body" style="padding:0">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Proceso</th>
+              <th>T. Llegada</th>
+              <th>CPU (burst)</th>
+              <th>T. Retorno</th>
+              <th>T. Espera</th>
+              <th>Inicio</th>
+              <th>Fin</th>
+            </tr>
+          </thead>
+          <tbody id="tablaBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECCIÓN 4: GANTT -->
+  <div class="card hidden" id="secGantt">
+    <div class="card-header">
+      <div class="dot"></div>
+      <h2>Diagrama de Gantt</h2>
+    </div>
+    <div class="card-body">
+      <div class="gantt-toolbar">
+        <div class="view-toggle">
+          <button class="vbtn active" id="btnCompact">📊 Compacto</button>
+          <button class="vbtn"        id="btnFull">☰ Por proceso</button>
+        </div>
+        <button class="btn-replay" id="btnReplay">↺ Repetir</button>
+        <div class="speed-wrap">
+          <label>Velocidad</label>
+          <input type="range" id="speedSlider" min="1" max="5" value="3"/>
+          <span class="speed-val" id="speedVal">Normal</span>
+        </div>
+      </div>
+      <div class="gantt-prog">
+        <div class="gantt-prog-bar" id="ganttProgBar"></div>
+      </div>
+      <div class="gantt-canvas-wrap" id="ganttWrap">
+        <canvas id="ganttCanvas"></canvas>
+      </div>
+      <div class="gantt-legend" id="ganttLegend"></div>
+    </div>
+  </div>
+
+  <!-- SECCIÓN 5: PASO A PASO -->
+  <div class="card hidden" id="secPasoPaso">
+    <div class="card-header">
+      <div class="dot"></div>
+      <h2>Ejecución Paso a Paso</h2>
+      <div class="card-header-right">
+        <span id="pasoCount" style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--text-muted)"></span>
+      </div>
+    </div>
+    <div class="card-body">
+
+      <!-- Tabs -->
+      <div class="paso-tabs">
+        <button class="paso-tab active" id="tabTabla" data-tab="tabla">
+          🗂 Vista Tabla
+        </button>
+        <button class="paso-tab" id="tabTimeline" data-tab="timeline">
+          📋 Vista Timeline
+        </button>
+        <div class="paso-tabs-hint">Registra cada cambio de proceso en CPU</div>
+      </div>
+
+      <!-- Tab: Tabla -->
+      <div class="paso-panel" id="panelTabla">
+        <div class="table-wrap">
+          <table id="tablaPaso">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>t inicio</th>
+                <th>t fin</th>
+                <th>Duración</th>
+                <th>Proceso en CPU</th>
+                <th>Tiempo restante al iniciar</th>
+                <th>Cola de listos</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tablaPasoBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab: Timeline vertical -->
+      <div class="paso-panel hidden" id="panelTimeline">
+        <div class="timeline-wrap" id="timelineWrap"></div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<div id="tooltip"></div>
+<div id="toast"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
